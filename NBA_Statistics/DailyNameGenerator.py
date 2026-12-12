@@ -8,7 +8,8 @@ import csv
 import json
 import time
 
-def Update_Name_URLs():
+#year is the season's ending year, e.g. 2027 for the 2026-27 rosters
+def Update_Name_URLs(year):
     
     #init datasets for later use
     teams = []
@@ -27,7 +28,7 @@ def Update_Name_URLs():
         
         print(team)
         
-        url = 'https://www.basketball-reference.com/teams/' + team + '/2026.html'
+        url = 'https://www.basketball-reference.com/teams/' + team + '/' + str(year) + '.html'
         
         #see documentation in Scraper_Master.py
         #basically team_soup = beautifulsoup object from url above

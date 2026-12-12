@@ -1,10 +1,10 @@
 import Daily_Scraper as ds
 import DailyNameGenerator as dng
-import PlayoffStatsGenerator as posg
+import RegularSeasonStatsGenerator as rsg
 from datetime import date, timedelta
 
 def Daily_Running():
-    last_scraped = posg.get_last_scraped_date()
+    last_scraped = rsg.get_last_scraped_date()
     start_date = last_scraped + timedelta(days=1)
     yesterday = date.today() - timedelta(days=1)
 
@@ -16,10 +16,10 @@ def Daily_Running():
 
     ds.Get_Teams_Date_Range(start_date)
     print("Daily teams were received and saved.")
-    dng.Update_Name_URLs()
+    dng.Update_Name_URLs(rsg.SEASON_YEAR)
     print("Player reference was updated.")
-    posg.Update_Player_Statistics()
-    print("Playoff statistics have been updated for " + str(yesterday))
+    rsg.Update_Player_Statistics()
+    print("Regular season statistics have been updated for " + str(yesterday))
 
     exit(0)
 

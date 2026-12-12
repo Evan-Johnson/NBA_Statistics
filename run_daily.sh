@@ -20,9 +20,12 @@ if [ $? -ne 0 ]; then
 fi
 
 # Commit and push updated stats and any code changes
-git add NBA_Statistics/2026_player_data/ \
+git add NBA_Statistics/2027_player_data/ \
+        NBA_Statistics/2026_play_in/ \
+        NBA_Statistics/2026_play_off/ \
         NBA_Statistics/DailyPlayerReference.json \
         NBA_Statistics/DailyTeamReference.csv \
+        NBA_Statistics/last_scrape.txt \
         NBA_Statistics/*.py >> "$LOG_FILE" 2>&1
 
 git diff --cached --quiet && echo "No changes to commit." >> "$LOG_FILE" && exit 0
