@@ -6,6 +6,7 @@
 #rows go to that season's own folder.
 
 import csv
+import glob
 import json
 import os
 import time
@@ -22,6 +23,11 @@ SEASON_START = date(2026, 10, 20)
 
 OUTPUT_DIR = f'NBA_Statistics/{SEASON_YEAR}_player_data'
 
+# A game is sometimes added to a day's listing after that day has already been
+# scraped, so each run also re-reads this many earlier days and picks up any
+# game that isn't in the data yet
+LOOKBACK_DAYS = 3
+
 
 def get_last_scraped_date():
     """Return the last date that was successfully scraped, or the day before
@@ -33,13 +39,27 @@ def get_last_scraped_date():
         return SEASON_START - timedelta(days=1)
 
 
+def get_saved_games():
+    """Return the box score file names (e.g. "202612110BOS") of every game
+    already in OUTPUT_DIR, worked out from the home team's rows."""
+    saved = set()
+    for filepath in glob.glob(f'{OUTPUT_DIR}/*.csv'):
+        with open(filepath, newline='') as csvfile:
+            for row in csv.DictReader(csvfile):
+                if row["Home(0)/Away(1)"] == "0":
+                    saved.add(row["Date"].replace("-", "") + "0" + row["Team"])
+    return saved
+
+
 def get_game_urls(start_date):
     """Return the box score URLs for every game from start_date through
-    yesterday. Raises if a day's listing can't be read, so that day is retried
-    on the next run instead of being recorded as having no games."""
+    yesterday, plus any game from the LOOKBACK_DAYS before start_date that
+    isn't in the data yet. Raises if a day's listing can't be read, so that
+    day is retried on the next run instead of being recorded as having no
+    games."""
     urls = []
     yesterday = date.today() - timedelta(days=1)
-    current = max(start_date, SEASON_START)
+    current = max(start_date - timedelta(days=LOOKBACK_DAYS), SEASON_START)
 
     while current <= yesterday:
         listing_url = (
@@ -61,6 +81,9 @@ def get_game_urls(start_date):
 
         current += timedelta(days=1)
         time.sleep(5)
+
+    saved = get_saved_games()
+    urls = [u for u in urls if u.split("/")[-1].replace(".html", "") not in saved]
 
     print(f"Found {len(urls)} new regular season game(s): {urls}")
     return urls
@@ -113,14 +136,36 @@ def Update_Player_Statistics():
 
 
 def write_csv(name, rows):
+    """Add rows to a player's file, keeping it in date order. A date the file
+    already has is left alone, so reading a game twice can't duplicate it."""
     filepath = f'{OUTPUT_DIR}/{name}.csv'
-    file_exists = os.path.exists(filepath)
-    with open(filepath, 'a', newline='') as csvfile:
-        writer = csv.DictWriter(csvfile, fieldnames=columns)
-        if not file_exists:
+
+    existing = []
+    if os.path.exists(filepath):
+        with open(filepath, newline='') as csvfile:
+            existing = list(csv.DictReader(csvfile))
+
+    existing_dates = {row["Date"] for row in existing}
+    new_rows = [row for row in rows if row["Date"] not in existing_dates]
+    if not new_rows and existing:
+        return
+
+    # Usually the new rows are the latest and can go on the end. A game picked
+    # up late belongs earlier in the file, which means rewriting it.
+    in_order = not existing or min(r["Date"] for r in new_rows) > max(existing_dates)
+
+    if in_order:
+        with open(filepath, 'a', newline='') as csvfile:
+            writer = csv.DictWriter(csvfile, fieldnames=columns)
+            if not existing:
+                writer.writeheader()
+            writer.writerows(new_rows)
+    else:
+        merged = sorted(existing + new_rows, key=lambda r: r["Date"])
+        with open(filepath, 'w', newline='') as csvfile:
+            writer = csv.DictWriter(csvfile, fieldnames=columns)
             writer.writeheader()
-        for row in rows:
-            writer.writerow(row)
+            writer.writerows(merged)
 
 
 if __name__ == "__main__":

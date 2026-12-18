@@ -34,7 +34,10 @@ def Update_Name_URLs(year):
         #basically team_soup = beautifulsoup object from url above
         team_soup = Scraper_Master.Scrape_From_Source(url)
         
-        player_td = team_soup.find_all(attrs={"data-stat":"player"})
+        #"player" is the roster table, "name_display" is the stats tables.
+        #Both are read because someone can play for a team without being
+        #in its roster table
+        player_td = team_soup.find_all(attrs={"data-stat":["player", "name_display"]})
 
         for player in player_td:
             
